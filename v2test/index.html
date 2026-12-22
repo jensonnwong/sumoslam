@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-DTsKvl/kP//mgsoBkf2hpjI7/LEQ18nqWPqc5lKWpt0='; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-gApyMKJJYXFyOWXaaQ6eCpA30evdclDIdjusLLENK+k='; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#1b2042">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1120,10 +1120,10 @@ function stampFace(cnv,key){
 
 
 
-function figure(f,r){if(index2.includes(f.key)&&(!f.dress||f.powerRemaining>0)&&drawInk(f,r))return true;
+function figure(f,r){if(index2.includes(f.key)&&(!f.dress||f.powerRemaining>0||f._fxHold)&&drawInk(f,r))return true;
  const npc=f.key in house,im=npc?art.opponents:art.sprites,i=npc?house[f.key]:artMap[f.key];
  if(!(i<3)||!im.naturalWidth||f.dress)return false;
- const attack=f.pushPose>0||f.arm>0||f.palmT>0, pose=f.powerRemaining>0||f.plant>0||f.boost>0||f.palmT>0?2:attack?1:0;
+ const attack=f.pushPose>0||f.arm>0||f.palmT>0, pose=f.powerRemaining>0||f._fxHold||f.plant>0||f.boost>0||f.palmT>0?2:attack?1:0;
  const s=im.width/3,diam=r*(npc?[3.32,3.32,3.4]:[3.05,3.58,2.78])[i],bob=Math.sin(f.stepPhase||0)*(f.walkAmp||0);
  ctx.save();ctx.rotate(.075*bob);ctx.translate(0,Math.abs(bob)*1.2);
  ctx.drawImage(im,pose*s+3,i*s+3,s-6,s-6,-diam/2,-diam*(pose===1?.57:.53),diam,diam);ctx.restore();return true
@@ -1410,10 +1410,83 @@ function inkFace(canvas,key){
  if(im.naturalWidth)paint();else im.addEventListener('load',paint,{once:true})
 }
 const reduced2=matchMedia('(prefers-reduced-motion: reduce)');
+/* ---------- v2.0: animated specials. Visual only: nothing here changes a bout's result. ---------- */
+const FX_KIND={},FX_MOVE={};
+Object.entries({dust:'bull shin ivan mack bun noka kuma raja goro chibi kamen',sand:'daichi salt monk',water:'tsuri ame tsumari baby',oil:'abura',star:'show aiko kando hime magic tomo taro kuro fallen ume guard kota',wind:'fumi kaze yuki batu mateo keeper gatz musuko sato rina kenta kiko',smoke:'ghost kage ace tegata twins',feather:'kokko',note:'oto',heart:'bup',paper:'yubin piero mushi puff'}).forEach(([k,v])=>v.split(' ').forEach(x=>FX_KIND[x]=k));
+Object.entries({spin:'yuki kaze gatz sato musuko kamen rina',shake:'kokko baby tomo oto piero aiko kando hime bup salt daichi abura',dash:'keeper mateo kage ace ghost magic twins fumi',swell:'puff batu ivan show fallen taro bun kuro raja ame kota goro'}).forEach(([k,v])=>v.split(' ').forEach(x=>FX_MOVE[x]=k));
+const FX_COL={dust:['#c9a06a','#e2c9a0','#a9824f'],sand:['#f6ecd4','#e9d9b0','#ffffff'],water:['#6ec3ff','#bfe6ff','#3d8fd8'],oil:['#3a2a1c','#6b4a2a','#caa34a'],star:['#ffcf3f','#fff1a8','#ff9d2e'],wind:['#ffffff','#dff1ff','#bfe0f5'],smoke:['#3b3550','#6a6385','#1f1b2e'],feather:['#ffffff','#ffe2b8','#f2903c'],note:['#172339','#9d402e','#ffcf3f'],heart:['#ff6b8f','#ffa3b8','#d8433a'],paper:['#ffffff','#ffcf3f','#6ec3ff','#ff6b8f','#7be0a0']};
+let fx2=[],fx2Last=0;
+function spawnFx(f){
+  const kind=FX_KIND[f.key]||'star',col=FX_COL[kind],fa=f.face,R=f.rad,pick=()=>col[(rand()*col.length)|0];
+  const add=(shape,n,o)=>{for(let i=0;i<n;i++){const a=o.cone!=null?fa+(rand()-.5)*o.cone:rand()*TAU,s=o.spd*(.45+rand()*.8),d=R*(o.from??.6);
+    fx2.push({shape,x:f.x+Math.cos(a)*d,y:f.y+Math.sin(a)*d,vx:Math.cos(a+(o.swirl||0))*s,vy:Math.sin(a+(o.swirl||0))*s,life:o.life*(.7+rand()*.6),max:o.life*1.3,size:o.size*(.7+rand()*.7),rot:rand()*TAU,vr:(rand()-.5)*(o.vr||0),color:pick(),drag:o.drag??.9,grow:o.grow||0,ch:o.ch})}};
+  fx2.push({shape:'ring',x:f.x,y:f.y,vx:0,vy:0,life:.42,max:.42,size:R,color:col[0],drag:1,grow:0,rot:0,vr:0});
+  if(kind==='dust')add('puff',16,{spd:150,life:.6,size:7,grow:14,from:.9});
+  else if(kind==='sand'){add('dot',26,{spd:300,life:.5,size:2.4,cone:1.1,from:1});add('puff',8,{spd:110,life:.5,size:6,grow:12,cone:1.3,from:1})}
+  else if(kind==='water'||kind==='oil'){add('drop',20,{spd:260,life:.55,size:4,cone:kind==='oil'?TAU:1.6,from:.9,drag:.88});add('ring',1,{spd:0,life:.5,size:R*.6})}
+  else if(kind==='star')add('star',14,{spd:210,life:.65,size:6,vr:9});
+  else if(kind==='wind')add('streak',14,{spd:240,life:.5,size:13,swirl:1.35,from:1.2,drag:.93});
+  else if(kind==='smoke')add('puff',14,{spd:75,life:.8,size:10,grow:20,from:.4});
+  else if(kind==='feather')add('feather',18,{spd:190,life:.9,size:6,vr:7,drag:.9});
+  else if(kind==='note'||kind==='heart')add('glyph',10,{spd:150,life:.9,size:15,vr:2,ch:kind==='note'?'♪':'♥'});
+  else add('rect',18,{spd:220,life:.8,size:5,vr:11});
+  if(fx2.length>260)fx2.splice(0,fx2.length-260);
+}
+function drawFx2(){
+  const now=performance.now()/1000,dt=Math.min(.05,Math.max(0,now-fx2Last));fx2Last=now;
+  if(!fx2.length)return;
+  ctx.save();ctx.lineCap='round';
+  for(const p of fx2){
+    p.x+=p.vx*dt;p.y+=p.vy*dt;const k=Math.pow(p.drag,dt*60);p.vx*=k;p.vy*=k;p.rot+=p.vr*dt;p.life-=dt;
+    if(p.life<=0)continue;
+    const [x,y]=S(p.x,p.y),a=clamp(p.life/p.max,0,1),u=1-a,sz=(p.size+p.grow*u)*L.sc;
+    ctx.globalAlpha=Math.min(1,a*1.6);ctx.fillStyle=ctx.strokeStyle=p.color;
+    if(p.shape==='ring'){ctx.globalAlpha=a*.9;ctx.lineWidth=(1.5+4*a)*L.sc;ctx.beginPath();ctx.arc(x,y,p.size*L.sc*(1+2.3*u),0,TAU);ctx.stroke()}
+    else if(p.shape==='puff'){ctx.globalAlpha=a*.75;ctx.beginPath();ctx.arc(x,y,sz,0,TAU);ctx.fill()}
+    else if(p.shape==='dot'){ctx.beginPath();ctx.arc(x,y,sz,0,TAU);ctx.fill()}
+    else if(p.shape==='drop'||p.shape==='streak'){const [x2,y2]=S(p.x-p.vx*(p.shape==='drop'?.035:.07),p.y-p.vy*(p.shape==='drop'?.035:.07));ctx.lineWidth=(p.shape==='drop'?sz:sz*.22);ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x,y);ctx.stroke()}
+    else{ctx.save();ctx.translate(x,y);ctx.rotate(p.rot);
+      if(p.shape==='star'){ctx.beginPath();for(let i=0;i<8;i++){const rr=i%2?sz*.42:sz,an=i*Math.PI/4;ctx.lineTo(Math.cos(an)*rr,Math.sin(an)*rr)}ctx.closePath();ctx.fill()}
+      else if(p.shape==='feather'){ctx.beginPath();ctx.ellipse(0,0,sz*.38,sz,0,0,TAU);ctx.fill()}
+      else if(p.shape==='rect')ctx.fillRect(-sz*.6,-sz*.4,sz*1.2,sz*.8);
+      else if(p.shape==='glyph'){ctx.font=`${Math.round(sz*1.5)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.ch,0,0)}
+      ctx.restore()}
+  }
+  ctx.restore();ctx.globalAlpha=1;fx2=fx2.filter(p=>p.life>0);
+}
+function fxPose(f,r){
+  const now=performance.now()/1000,pr=f.powerRemaining||0;
+  if(pr>(f._pr||0)+.2&&!reduced2.matches){f._fx=now;spawnFx(f)}
+  f._pr=pr;
+  const t=now-(f._fx??-9);
+  if(!(t>=0&&t<.82)||reduced2.matches){f._fxHold=false;return}
+  f._fxHold=t<.62;
+  const cl=x=>Math.min(1,Math.max(0,x)),back=x=>1+2.7*Math.pow(x-1,3)+1.7*Math.pow(x-1,2),move=FX_MOVE[f.key]||'lunge',col=(FX_COL[FX_KIND[f.key]||'star'])[0];
+  const env=Math.sin(Math.PI*cl((t-.1)/.6));
+  let s=1,wide=1;
+  if(t<.1){const a=t/.1;s=1-.13*a;wide=1+.1*a}                       // wind-up: a quick crouch
+  else if(t<.26)s=.87+.31*back((t-.1)/.16);                           // strike: pops out past full size
+  else if(t<.62)s=1.18-.08*cl((t-.26)/.36);                           // hold
+  else s=1.1-.1*cl((t-.62)/.2);                                       // settle
+  // behind the wrestler: speed lines and trails
+  ctx.save();ctx.strokeStyle=col;ctx.lineCap='round';ctx.globalAlpha=.85*env;
+  if(move==='lunge'||move==='dash'){ctx.lineWidth=r*.11;for(let i=-2;i<=2;i++){const x=i*r*.42,l=r*(.9+.5*Math.abs(Math.sin(i*2.1+t*30)));ctx.beginPath();ctx.moveTo(x,r*.9);ctx.lineTo(x,r*.9+l*env);ctx.stroke()}}
+  else if(move==='spin'){ctx.lineWidth=r*.13;for(let i=0;i<3;i++){const a0=t*16+i*TAU/3;ctx.beginPath();ctx.arc(0,0,r*(1.45+.12*i),a0,a0+1.25);ctx.stroke()}}
+  else if(move==='swell'){ctx.lineWidth=r*.09;for(let i=0;i<2;i++){const u=((t*2.6+i*.5)%1);ctx.globalAlpha=(1-u)*env;ctx.beginPath();ctx.arc(0,0,r*(1.1+1.1*u),0,TAU);ctx.stroke()}}
+  else{ctx.lineWidth=r*.1;for(let i=0;i<8;i++){const a0=i*TAU/8+t*3;ctx.beginPath();ctx.moveTo(Math.cos(a0)*r*1.45,Math.sin(a0)*r*1.45);ctx.lineTo(Math.cos(a0)*r*(1.6+.35*env),Math.sin(a0)*r*(1.6+.35*env));ctx.stroke()}}
+  ctx.restore();
+  if(move==='spin')ctx.rotate(TAU*(1-Math.pow(1-cl((t-.08)/.5),3)));
+  else if(move==='shake')ctx.rotate(.3*Math.sin((t-.1)*44)*env);
+  else if(move==='dash')ctx.translate(r*.6*Math.sin(cl((t-.1)/.5)*TAU)*env,0);
+  else if(move==='swell')s*=1+.09*Math.sin((t-.1)*24)*env;
+  else ctx.translate(0,t<.1?r*.16*(t/.1):-r*.5*env);                  // lunge: back a touch, then forward
+  ctx.scale(s*wide,s/wide);
+}
+
 function drawInk(f,r){
  const i=index2.indexOf(f.key),sheet=i>>4,n=i===48?2:4,base=plates['over'+sheet],strike=plates['strike'+sheet];
  if(!base.naturalWidth)return false;
- const busy=f.charge>0||f.walkT>0,guard=f.guardTime>0||f.rushTime>0,flash=f.powerRemaining>0,
+ const busy=f.charge>0||f.walkT>0,guard=f.guardTime>0||f.rushTime>0,flash=f.powerRemaining>0||!!f._fxHold,
  power=plates['move'+sheet],ultimate=!!(flash&&power.naturalWidth),
  swing=f.pushPose>0||busy||flash,attack=ultimate||!!(swing&&strike.naturalWidth),
  step=reduced2.matches?0:Math.sin(f.stepPhase||0)*(f.walkAmp||0),
@@ -1421,8 +1494,7 @@ function drawInk(f,r){
  size=r*(ultimate?3.35:attack?2.99:2.83)*(i===12?1.12:1);
  ctx.save();
  if(!reduced2.matches){
-  if(ultimate){
-   const t=1-Math.min(1,f.powerRemaining/.38),beat=Math.sin(t*Math.PI),key=f.key;
+  if(false){const t=1-Math.min(1,f.powerRemaining/.38),beat=Math.sin(t*Math.PI),key=f.key;
    if(['yuki','kaze','gatz','sato','musuko'].includes(key))ctx.rotate(TAU*t);
    else if(['kokko','baby','tomo','oto','piero'].includes(key))ctx.rotate(.26*Math.sin(t*TAU*3)*beat);
    else if(['keeper','mateo','kage','ace'].includes(key))ctx.translate(r*.32*Math.sin(t*TAU),0);
@@ -1849,7 +1921,7 @@ function applyStarter(f){
    Any phone can bring a second player (split screen: their controls at the top, like the same-phone 1 v 1).
    1 v 1 = exactly 2 players on 2 phones; 2 v 2 = 2-4 players who pick Blue or Red (CPUs fill the gaps); Rumble = 2-8 players, 6-8 wrestlers. ---------- */
 const TEST_BUILD = true;   // the site build sets this for test uploads: accounts and online are off, so live profiles are never touched
-const BUILD = 'v2.0 merge 1 · Dec 21';   // stamped with the date and time by the site build, so you can tell which version a phone is running
+const BUILD = 'v2.0 merge 2 · Dec 21';   // stamped with the date and time by the site build, so you can tell which version a phone is running
 let NET = null, netBusy = false;   // netBusy: one Make / Join / Quick at a time (no double-tap rooms)
 // NET = { role, seat, code, ws, topic, me:{name,pick,side}, peers:{seat:{name,pick,roll,side,rx}}, match, slots, rins, ... }
 const RT_URL = () => (window.__WWRT || WW.url.replace(/^http/, 'ws') + '/realtime/v1/websocket') + `?apikey=${encodeURIComponent(WW.key)}&vsn=1.0.0`;
@@ -4636,7 +4708,7 @@ safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibili
 document.body.appendChild(safeProbe);
 function readSafe(){ const cs = getComputedStyle(safeProbe); SAFE.t = parseFloat(cs.paddingTop) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0; SAFE.b = parseFloat(cs.paddingBottom) || 0; SAFE.l = parseFloat(cs.paddingLeft) || 0;
   if (SAFE.b > 0) SAFE.b = Math.max(0, SAFE.b - 10); }   // the home-indicator strip can take a thumb; keep only most of it clear
-function resize(){ DPR = Math.min(2, devicePixelRatio || 1); readSafe(); FW = innerWidth; FH = innerHeight; W = FW - SAFE.l - SAFE.r; H = FH - SAFE.t - SAFE.b; cv.width = FW * DPR; cv.height = FH * DPR; }   // W, H = the safe play area; the canvas still covers the whole screen
+function resize(){ DPR = Math.min(3, devicePixelRatio || 1); readSafe(); FW = innerWidth; FH = innerHeight; W = FW - SAFE.l - SAFE.r; H = FH - SAFE.t - SAFE.b; cv.width = FW * DPR; cv.height = FH * DPR; }   // W, H = the safe play area; the canvas still covers the whole screen
 [200, 700, 1500].forEach(ms => setTimeout(resize, ms));   // home-screen apps report their final size a moment after launch
 addEventListener('resize', resize); if (window.visualViewport) visualViewport.addEventListener('resize', resize); document.addEventListener('fullscreenchange', resize); resize();
 function layout(){
@@ -4951,7 +5023,7 @@ function drawFighter(f){
   if (f.sway) ctx.rotate(f.sway);
   if (f.flopT > 0) { ctx.translate(0, -r * .35); ctx.scale(1.12, 1.35); }   // flat on his belly
   if (f.blur > 0) ctx.translate(Math.sin(performance.now() / 18) * f.blur * 2.4, Math.cos(performance.now() / 23) * f.blur * 2.4);
-  if(!figure(f,r))drawWrestler(f,r,c);
+  fxPose(f,r);if(!figure(f,r))drawWrestler(f,r,c);
 
 
 
@@ -5168,6 +5240,7 @@ function render(){
   if ((cfg.mode === 'rumble' || cfg.mode === 'tag') && !F[0].out) { const [x, y] = S(F[0].x, F[0].y - F[0].rad * 2.1); const b = Math.sin(performance.now() / 180) * 2;   // "you" marker
     ctx.beginPath(); ctx.moveTo(x - 6, y - 8 + b); ctx.lineTo(x + 6, y - 8 + b); ctx.lineTo(x, y + b); ctx.closePath(); ctx.fillStyle = '#fff6e6'; ctx.fill(); ctx.strokeStyle = '#1b2042'; ctx.lineWidth = 2; ctx.stroke(); }
   parts.forEach(p => { const [x, y] = S(p.x, p.y); ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(x, y, p.size * L.sc, 0, TAU); ctx.fill(); }); ctx.globalAlpha = 1;
+  drawFx2();
   if (pixel) { ctx.restore(); ctx = mainCtx; ctx.imageSmoothingEnabled = false; ctx.drawImage(pixCv, 0, 0, pixCv.width * PX, pixCv.height * PX); ctx.imageSmoothingEnabled = true; ctx.save(); }
   drawFloats();
   ctx.restore();
